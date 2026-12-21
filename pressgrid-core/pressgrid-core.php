@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PressGrid Core
  * Description: Funciones editoriales de PressGrid Pro.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
 }
 
 require_once __DIR__ . '/includes/api-token-auth.php';
+require_once __DIR__ . '/includes/editorial-meta-rest.php';
 
 add_action('add_meta_boxes', 'pressgrid_core_register_editorial_meta_boxes', 99);
 add_action('save_post_post', 'pressgrid_core_save_editorial_meta_boxes', 10, 2);
