@@ -10,8 +10,9 @@
  *
  * - Solo HTTPS y solo rutas REST wp/v2 de posts, media, tags y categories.
  * - Solo GET y POST: nada de editar ni borrar contenido existente.
- * - Los posts creados con token nacen siempre en borrador; cualquier
- *   intento de crear con otro estado se rechaza.
+ * - Los posts creados con token pueden nacer en borrador o publicados
+ *   (decisión del propietario, 2026-12-21); cualquier otro estado se
+ *   rechaza. Sin estado explícito nacen en borrador.
  * - Límite de 120 peticiones por minuto por usuario.
  *
  * Revocar el token desde el mismo perfil apaga la automatización sin
@@ -137,22 +138,23 @@ function pressgrid_core_api_token_restrict($result, $server, $request) {
     if (!$allowed_route || !in_array($method, array('GET', 'POST'), true)) {
         return new WP_Error(
             'pressgrid_core_token_scope',
-            __('Este token solo puede leer y crear borradores, medios, etiquetas y categorías.', 'pressgrid-core'),
+            __('Este token solo puede leer y crear posts, medios, etiquetas y categorías.', 'pressgrid-core'),
             array('status' => 403)
         );
     }
 
-    // Crear posts con token: siempre borrador, sin excepción.
+    // Crear posts con token: borrador o publicado; sin estado, borrador.
     if ('POST' === $method && '/wp/v2/posts' === $route) {
         $status = $request->get_param('status');
-        if (null !== $status && '' !== $status && 'draft' !== $status) {
+        if (null === $status || '' === $status) {
+            $request->set_param('status', 'draft');
+        } elseif (!in_array($status, array('draft', 'publish'), true)) {
             return new WP_Error(
-                'pressgrid_core_token_draft_only',
-                __('Los posts creados con este token nacen siempre en borrador.', 'pressgrid-core'),
+                'pressgrid_core_token_status_scope',
+                __('Los posts creados con este token solo pueden nacer en borrador o publicados.', 'pressgrid-core'),
                 array('status' => 403)
             );
         }
-        $request->set_param('status', 'draft');
     }
 
     // Límite de ritmo: 120 peticiones por minuto por usuario.
@@ -226,7 +228,7 @@ function pressgrid_core_api_token_profile_section($user) {
                 <?php endif; ?>
 
                 <p class="description">
-                    <?php esc_html_e('El token autentica peticiones REST como este usuario, pero solo puede leer y crear borradores, medios, etiquetas y categorías; nunca publica ni borra. Se guarda únicamente como hash.', 'pressgrid-core'); ?>
+                    <?php esc_html_e('El token autentica peticiones REST como este usuario, pero solo puede leer y crear posts (borrador o publicados), medios, etiquetas y categorías; nunca edita ni borra contenido existente. Se guarda únicamente como hash.', 'pressgrid-core'); ?>
                 </p>
                 <?php wp_nonce_field('pressgrid_core_api_token', 'pressgrid_core_api_token_nonce'); ?>
                 <p>
