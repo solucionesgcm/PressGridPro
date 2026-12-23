@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PressGrid Core
  * Description: Funciones editoriales de PressGrid Pro.
- * Version: 1.3.0
+ * Version: 1.3.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later

@@ -16,8 +16,8 @@
  * - _pgp_is_breaking     Mostrar en Al Momento ('1' o '0')
  *
  * Solo puede escribirlos quien puede editar entradas. Al marcar una nota
- * como principal por REST se desmarcan las demás, igual que hace la caja
- * del editor, para que solo haya una principal activa.
+ * como principal o secundaria por REST se desmarcan las demás con esa
+ * marca, para que solo haya una principal y una secundaria activas.
  *
  * @package PressGrid_Core
  */
@@ -85,7 +85,8 @@ function pressgrid_core_sanitize_flag_meta($value) {
 
 /**
  * Tras crear/actualizar una nota por REST: espeja las claves _gcm_*
- * que el tema lee como respaldo y garantiza una sola nota principal.
+ * que el tema lee como respaldo y garantiza una sola nota principal
+ * y una sola secundaria.
  *
  * @param WP_Post         $post     Nota guardada.
  * @param WP_REST_Request $request  Petición REST.
@@ -104,25 +105,30 @@ function pressgrid_core_editorial_meta_after_rest_insert($post, $request, $creat
         }
     }
 
-    if ('1' !== (string) get_post_meta($post->ID, '_pgp_is_featured', true)) {
-        return;
-    }
-
-    $others = get_posts(array(
-        'post_type'      => 'post',
-        'post_status'    => array('publish', 'future', 'draft', 'pending', 'private'),
-        'posts_per_page' => -1,
-        'post__not_in'   => array($post->ID),
-        'fields'         => 'ids',
-        'meta_query'     => array(
-            'relation' => 'OR',
-            array('key' => '_pgp_is_featured', 'value' => '1'),
-            array('key' => '_gcm_is_featured', 'value' => '1'),
-        ),
-    ));
-    foreach ($others as $other_id) {
-        update_post_meta($other_id, '_pgp_is_featured', '0');
-        update_post_meta($other_id, '_gcm_is_featured', '0');
+    $unique_flags = array(
+        '_pgp_is_featured'  => '_gcm_is_featured',
+        '_pgp_is_secondary' => '_gcm_is_secondary',
+    );
+    foreach ($unique_flags as $source => $target) {
+        if ('1' !== (string) get_post_meta($post->ID, $source, true)) {
+            continue;
+        }
+        $others = get_posts(array(
+            'post_type'      => 'post',
+            'post_status'    => array('publish', 'future', 'draft', 'pending', 'private'),
+            'posts_per_page' => -1,
+            'post__not_in'   => array($post->ID),
+            'fields'         => 'ids',
+            'meta_query'     => array(
+                'relation' => 'OR',
+                array('key' => $source, 'value' => '1'),
+                array('key' => $target, 'value' => '1'),
+            ),
+        ));
+        foreach ($others as $other_id) {
+            update_post_meta($other_id, $source, '0');
+            update_post_meta($other_id, $target, '0');
+        }
     }
 }
 add_action('rest_after_insert_post', 'pressgrid_core_editorial_meta_after_rest_insert', 10, 3);
