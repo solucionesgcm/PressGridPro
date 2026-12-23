@@ -138,7 +138,7 @@ function pressgrid_core_api_token_restrict($result, $server, $request) {
     if (!$allowed_route || !in_array($method, array('GET', 'POST'), true)) {
         return new WP_Error(
             'pressgrid_core_token_scope',
-            __('Este token solo puede leer y crear posts, medios, etiquetas y categorías.', 'pressgrid-core'),
+            __('Este token solo puede leer, crear y editar lo propio en posts y medios, y crear etiquetas y categorías.', 'pressgrid-core'),
             array('status' => 403)
         );
     }
@@ -152,6 +152,37 @@ function pressgrid_core_api_token_restrict($result, $server, $request) {
             return new WP_Error(
                 'pressgrid_core_token_status_scope',
                 __('Los posts creados con este token solo pueden nacer en borrador o publicados.', 'pressgrid-core'),
+                array('status' => 403)
+            );
+        }
+    }
+
+    // Editar con token: solo notas y medios propios del usuario del token,
+    // sin cambiar autor y solo entre borrador y publicado. Borrar sigue
+    // fuera de alcance (DELETE no está permitido arriba).
+    if ('POST' === $method && preg_match('#^/wp/v2/(posts|media)/(\d+)$#', $route, $m)) {
+        $target = get_post((int) $m[2]);
+        if (!$target || (int) $target->post_author !== pressgrid_core_api_token_user_id()) {
+            return new WP_Error(
+                'pressgrid_core_token_own_only',
+                __('Este token solo puede editar notas y medios de su propio usuario.', 'pressgrid-core'),
+                array('status' => 403)
+            );
+        }
+        $author = $request->get_param('author');
+        if (null !== $author && '' !== $author && (int) $author !== pressgrid_core_api_token_user_id()) {
+            return new WP_Error(
+                'pressgrid_core_token_author_scope',
+                __('Este token no puede cambiar el autor de una nota.', 'pressgrid-core'),
+                array('status' => 403)
+            );
+        }
+        $status = $request->get_param('status');
+        if ('posts' === $m[1] && null !== $status && '' !== $status
+            && !in_array($status, array('draft', 'publish'), true)) {
+            return new WP_Error(
+                'pressgrid_core_token_status_scope',
+                __('Las notas editadas con este token solo pueden quedar en borrador o publicadas.', 'pressgrid-core'),
                 array('status' => 403)
             );
         }
